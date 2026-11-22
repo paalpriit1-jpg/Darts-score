@@ -94,6 +94,9 @@ input,select{width:100%;background:#142330;color:var(--white);border:1px solid v
 /* v114: slightly larger numeric values in history; preserve existing layout */
 #historyScreen .history-player-count{font-size:13px}
 #historyScreen .history-record-stats-row strong{font-size:15px}
+#historyScreen .history-record-stats-row{gap:4px!important;white-space:nowrap!important;align-items:center!important}
+#historyScreen .history-record-stats-row>span{white-space:nowrap!important;flex:1 1 auto!important;min-width:0!important;font-size:11px!important;letter-spacing:-.15px!important}
+#historyScreen .history-record-stats-row>strong{white-space:nowrap!important;flex:0 0 auto!important}
 #historyScreen .history-avg-value{font-size:27px}
 #historyScreen .history-detail td{font-size:16px}
 #historyScreen .history-leg-visits td{font-size:14px!important}
@@ -662,7 +665,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 </div>
 <script>
 document.body.classList.toggle('phone-fit',/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches);
-const APP_VERSION=117;
+const APP_VERSION=118;
 const $=id=>document.getElementById(id);
 let cfg={legs:3,start:501,out:'double'};
 let S=null, entry='', undoState=null, undoStack=[], redoStack=[], holdTimer=null, holdFired=false;
