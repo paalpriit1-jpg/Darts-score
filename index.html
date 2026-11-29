@@ -665,7 +665,8 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 </div>
 <script>
 document.body.classList.toggle('phone-fit',/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches);
-const APP_VERSION=118;
+const APP_VERSION=119;
+const ACTIVE_GAME_KEY='dartsActiveGame';
 const $=id=>document.getElementById(id);
 let cfg={legs:3,start:501,out:'double'};
 let S=null, entry='', undoState=null, undoStack=[], redoStack=[], holdTimer=null, holdFired=false;
@@ -864,7 +865,40 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('resize',()=>requestAnimationFrame(fitGameToScreen));
 window.addEventListener('orientationchange',()=>setTimeout(fitGameToScreen,120));
 if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>requestAnimationFrame(fitGameToScreen));
+function saveActiveGame(){
+ if(!S||document.getElementById('seriesEnd')?.classList.contains('hidden')===false){
+  try{localStorage.removeItem(ACTIVE_GAME_KEY);}catch(e){}
+  return;
+ }
+ try{
+  const payload={version:1,savedAt:Date.now(),state:S,cfg,entry,undoStack,redoStack};
+  localStorage.setItem(ACTIVE_GAME_KEY,JSON.stringify(payload));
+ }catch(e){console.warn('Poolelioleva mängu salvestamine ebaõnnestus:',e);}
+}
+function restoreActiveGame(){
+ let saved=null;
+ try{saved=JSON.parse(localStorage.getItem(ACTIVE_GAME_KEY)||'null');}catch(e){saved=null;}
+ if(!saved||saved.version!==1||!saved.state||!Array.isArray(saved.state.names))return false;
+ try{
+  S=saved.state;
+  if(saved.cfg&&typeof saved.cfg==='object')cfg={...cfg,...saved.cfg};
+  entry=typeof saved.entry==='string'?saved.entry:'';
+  undoStack=Array.isArray(saved.undoStack)?saved.undoStack:[];
+  redoStack=Array.isArray(saved.redoStack)?saved.redoStack:[];
+  undoState=undoStack.length?undoStack[undoStack.length-1]:null;
+  // Botikäik ei tohi jääda taastamisel lukku; bot jätkab uuesti pärast vaate avamist.
+  if(S.botThinking)S.botThinking=false;
+  show('game');
+  render();
+  maybeStartBotTurn();
+  return true;
+ }catch(e){console.warn('Poolelioleva mängu taastamine ebaõnnestus:',e);return false;}
+}
+window.addEventListener('pagehide',saveActiveGame);
+window.addEventListener('beforeunload',saveActiveGame);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveActiveGame();});
 function render(){
+ saveActiveGame();
  $('gameLabel').textContent=`MÄNG ${S.gameNo} / ${S.total}`;
  $('formatLabel').textContent=`${cfg.start} · ${cfg.legs} LEGI VÕIDUNI · ${cfg.out==='double'?'DOUBLE OUT':'STRAIGHT OUT'} · VERSIOON ${APP_VERSION}`;
  $('appVersionFooter').textContent=`Versioon ${APP_VERSION} · Ajalugu sünkroonitakse Supabase’iga.`;
@@ -1046,6 +1080,7 @@ function finishMatch(winner){
  finishSeries();
 }
 function finishSeries(){
+ try{localStorage.removeItem(ACTIVE_GAME_KEY);}catch(e){}
  // Ajalukku salvestame ainult täielikult mängitud seeria.
  // Kui valiti näiteks 3 mängu, peavad kõik 3 olema lõpetatud.
  const complete=S.results.length===S.total&&S.results.every((r,i)=>r.gameNo===i+1);
@@ -1066,7 +1101,7 @@ $('startBtn').onclick=startSeries;
 $('undoBtn').onclick=restore;
 $('redoBtn').onclick=redo;
 $('undoMatchBtn').onclick=restore;
-$('closeGameBtn').onclick=()=>{if(confirm('Katkestan käimasoleva mängu? Seda mängu ei salvestata.')){botTurnToken++;if(S)S.botThinking=false;show('setup');}};
+$('closeGameBtn').onclick=()=>{if(confirm('Katkestan käimasoleva mängu? Seda mängu ei salvestata.')){botTurnToken++;if(S)S.botThinking=false;try{localStorage.removeItem(ACTIVE_GAME_KEY);}catch(e){}show('setup');}};
 $('nextGameBtn').onclick=nextGame;
 $('endSeriesBtn').onclick=finishSeries;
 $('newSeriesBtn').onclick=startSeries;
@@ -1316,9 +1351,10 @@ function renderHistory(){
 $('viewHistory').onclick=()=>{show('historyScreen');window.scrollTo(0,0);if(!localStorage.getItem(SHARED_CODE_KEY)){const code=prompt('Sisesta ühine mängukood (DARTS_SHARED_CODE):');if(code&&code.trim())localStorage.setItem(SHARED_CODE_KEY,code.trim());}loadCloudHistory();};
 $('backSetup').onclick=()=>show('setup');
 keypad();
+const restoredActiveGame=restoreActiveGame();
 updateHistoryPreview();
 if(localStorage.getItem(SHARED_CODE_KEY))loadCloudHistory();
-document.body.classList.add('setup-fixed');
+if(!restoredActiveGame)document.body.classList.add('setup-fixed');
 
 // v89: block touch-driven page scrolling on the setup and active game screens.
 // Do not cancel touchstart/end: controls and long-press checkout remain usable.
