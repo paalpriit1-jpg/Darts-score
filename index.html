@@ -665,7 +665,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 </div>
 <script>
 document.body.classList.toggle('phone-fit',/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches);
-const APP_VERSION=119;
+const APP_VERSION=120;
 const ACTIVE_GAME_KEY='dartsActiveGame';
 const $=id=>document.getElementById(id);
 let cfg={legs:3,start:501,out:'double'};
@@ -866,19 +866,22 @@ window.addEventListener('resize',()=>requestAnimationFrame(fitGameToScreen));
 window.addEventListener('orientationchange',()=>setTimeout(fitGameToScreen,120));
 if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>requestAnimationFrame(fitGameToScreen));
 function saveActiveGame(){
- if(!S||document.getElementById('seriesEnd')?.classList.contains('hidden')===false){
+ // Pooleliolevat mängu salvestatakse ainult aktiivse mänguvaate ajal.
+ // X/katkestamine ja lõpetatud seeria viivad mänguvaatest välja ning
+ // pagehide/beforeunload ei tohi vana seisu enam tagasi kirjutada.
+ if(!S||!document.body.classList.contains('playing')||document.getElementById('seriesEnd')?.classList.contains('hidden')===false){
   try{localStorage.removeItem(ACTIVE_GAME_KEY);}catch(e){}
   return;
  }
  try{
-  const payload={version:1,savedAt:Date.now(),state:S,cfg,entry,undoStack,redoStack};
+  const payload={version:2,savedAt:Date.now(),state:S,cfg,entry,undoStack,redoStack};
   localStorage.setItem(ACTIVE_GAME_KEY,JSON.stringify(payload));
  }catch(e){console.warn('Poolelioleva mängu salvestamine ebaõnnestus:',e);}
 }
 function restoreActiveGame(){
  let saved=null;
  try{saved=JSON.parse(localStorage.getItem(ACTIVE_GAME_KEY)||'null');}catch(e){saved=null;}
- if(!saved||saved.version!==1||!saved.state||!Array.isArray(saved.state.names))return false;
+ if(!saved||saved.version!==2||!saved.state||!Array.isArray(saved.state.names)){try{localStorage.removeItem(ACTIVE_GAME_KEY);}catch(e){}return false;}
  try{
   S=saved.state;
   if(saved.cfg&&typeof saved.cfg==='object')cfg={...cfg,...saved.cfg};
