@@ -72,6 +72,7 @@ input,select{width:100%;background:#142330;color:var(--white);border:1px solid v
 .history-avg-label{font-size:10px;color:var(--muted);letter-spacing:.7px;margin-top:5px}
 .history-avg-value{font-size:25px;line-height:1.2;font-weight:900;color:#fff;margin-top:2px;font-variant-numeric:tabular-nums}
 .history-avg-value.personal-best{color:#35d06f}
+.total-avg-arrow{font-size:18px;font-weight:900;margin-left:4px;vertical-align:-1px}.total-avg-arrow.up{color:#35d06f}.total-avg-arrow.down{color:#ff5252}
 .history-series-card{cursor:pointer}
 .history-series-card:focus{outline:2px solid #8fa6b8;outline-offset:2px}
 .history-detail{margin-top:12px;padding:12px;border:1px solid #405466;border-radius:11px;background:#0b151e}
@@ -665,7 +666,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 </div>
 <script>
 document.body.classList.toggle('phone-fit',/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches);
-const APP_VERSION=120;
+const APP_VERSION=121;
 const ACTIVE_GAME_KEY='dartsActiveGame';
 const $=id=>document.getElementById(id);
 let cfg={legs:3,start:501,out:'double'};
@@ -1277,7 +1278,28 @@ function renderHistory(){
   });
  });
  const recordOrder=['60+','80+','100+','120+','140+','160+',...Array.from({length:11},(_,n)=>String(170+n))];
- const bestHtml=bestByPlayer.size?`<section class="historyitem" style="margin-bottom:14px"><b>MÄNGIJATE PARIM MÄNGU AVG</b><div class="history-avg-grid" style="margin-top:10px">${Array.from(bestByPlayer.entries()).map(([name,best],playerIndex)=>{const rows=recordOrder.filter(key=>(best.visitCounts[key]||0)>0).map(key=>`<div class="history-record-stats-row"><span>${key}</span><strong>${best.visitCounts[key]}</strong></div>`).join('');return `<div class="history-avg-player history-record-card" role="button" tabindex="0" aria-expanded="false" data-toggle-record="${playerIndex}"><span class="history-player-count left">${best.gamesPlayed||0}</span><span class="history-player-count right">${best.legsPlayed||0}</span><div class="history-avg-name">${esc(name)}</div><div class="history-best-row"><span>AVG</span><strong>${best.display}</strong></div><div class="history-best-row"><span>LEG</span><strong>${best.bestLeg?best.bestLeg.display:'–'}</strong></div><div class="history-best-row"><span>NOOLED</span><strong>${Number.isFinite(best.minDarts)?best.minDarts:'–'}</strong></div><div class="history-record-stats hidden" id="historyRecordStats${playerIndex}"><div class="history-record-stats-row"><span>PARIM LÕPP</span><strong>${best.bestFinish||'–'}</strong></div>${rows}<button type="button" class="secondary go-best-game-small" data-go-best-game style="display:block;width:auto;max-width:100%;min-height:28px;padding:4px 9px;margin:8px auto 2px;font-size:11px;line-height:1.1">PARIM MÄNG</button></div></div>`;}).join('')}</div><div class="muted small" style="margin-top:7px">Vajuta mängija ruudule visketulemuste statistika avamiseks</div></section>`:'';
+ // Total AVG mängija kõigi lõpetatud mängude põhjal; nool näitab viimase mängu lisamise mõju.
+ const totalAvgByPlayer=new Map();
+ const latestGameByPlayer=new Map();
+ [...persistent].filter(h=>!h.isBotGame&&normName(h.names?.[1])!=='smart').sort((a,b)=>new Date(b.date||0)-new Date(a.date||0)).forEach(h=>{
+  (h.names||[]).forEach((name,i)=>{
+   if(!name||!h.stats?.[i])return;
+   const st=h.stats[i],entry=totalAvgByPlayer.get(name)||{points:0,darts:0};
+   entry.points+=Number(st.points)||0;entry.darts+=Number(st.darts)||0;
+   totalAvgByPlayer.set(name,entry);
+   if(!latestGameByPlayer.has(name))latestGameByPlayer.set(name,{points:Number(st.points)||0,darts:Number(st.darts)||0});
+  });
+ });
+ const totalAvgHtml=name=>{
+  const total=totalAvgByPlayer.get(name),last=latestGameByPlayer.get(name);
+  if(!total||!total.darts)return '<div class="history-best-row"><span>TOTAL AVG</span><strong>0.00</strong></div>';
+  const totalValue=total.points/total.darts*3;
+  const previousDarts=total.darts-(last?.darts||0),previousPoints=total.points-(last?.points||0);
+  const previousValue=previousDarts>0?previousPoints/previousDarts*3:null;
+  const arrow=previousValue===null||Math.abs(totalValue-previousValue)<0.000001?'':totalValue>previousValue?'<span class="total-avg-arrow up" title="Viimase mängu lisandumisel keskmine paranes">↑</span>':'<span class="total-avg-arrow down" title="Viimase mängu lisandumisel keskmine halvenes">↓</span>';
+  return `<div class="history-best-row"><span>TOTAL AVG</span><strong>${totalValue.toFixed(2)} ${arrow}</strong></div>`;
+ };
+ const bestHtml=bestByPlayer.size?`<section class="historyitem" style="margin-bottom:14px"><b>MÄNGIJATE PARIM MÄNGU AVG</b><div class="history-avg-grid" style="margin-top:10px">${Array.from(bestByPlayer.entries()).map(([name,best],playerIndex)=>{const rows=recordOrder.filter(key=>(best.visitCounts[key]||0)>0).map(key=>`<div class="history-record-stats-row"><span>${key}</span><strong>${best.visitCounts[key]}</strong></div>`).join('');return `<div class="history-avg-player history-record-card" role="button" tabindex="0" aria-expanded="false" data-toggle-record="${playerIndex}"><span class="history-player-count left">${best.gamesPlayed||0}</span><span class="history-player-count right">${best.legsPlayed||0}</span><div class="history-avg-name">${esc(name)}</div><div class="history-best-row"><span>AVG</span><strong>${best.display}</strong></div>${totalAvgHtml(name)}<div class="history-best-row"><span>LEG</span><strong>${best.bestLeg?best.bestLeg.display:'–'}</strong></div><div class="history-best-row"><span>NOOLED</span><strong>${Number.isFinite(best.minDarts)?best.minDarts:'–'}</strong></div><div class="history-record-stats hidden" id="historyRecordStats${playerIndex}"><div class="history-record-stats-row"><span>PARIM LÕPP</span><strong>${best.bestFinish||'–'}</strong></div>${rows}<button type="button" class="secondary go-best-game-small" data-go-best-game style="display:block;width:auto;max-width:100%;min-height:28px;padding:4px 9px;margin:8px auto 2px;font-size:11px;line-height:1.1">PARIM MÄNG</button></div></div>`;}).join('')}</div><div class="muted small" style="margin-top:7px">Vajuta mängija ruudule visketulemuste statistika avamiseks</div></section>`:'';
  const gamesHtml=newestFirst.length?newestFirst.map((g,groupIndex)=>{
   const count=g.items.length;const score=`${g.wins[0]} : ${g.wins[1]}`;
   const outcome=g.wins[0]===g.wins[1]?'Seeria jäi viiki':`${esc(g.names[g.wins[0]>g.wins[1]?0:1])} võitis seeria`;
