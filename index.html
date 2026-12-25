@@ -659,6 +659,15 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 <button class="secondary" id="finishAppBtn" style="width:100%;margin-top:10px">LÕPETA</button>
 </main>
 
+<main id="trainingSelectScreen" class="hidden">
+<h1>Treening</h1>
+<div class="panel">
+ <button class="primary" id="checkoutTrainingStartBtn" type="button">CHECKOUT-TREENING</button>
+ <button class="primary" id="doublesTrainingStartBtn" type="button">TOPELTIDE TREENING</button>
+</div>
+<button class="secondary" id="trainingSelectHomeBtn" type="button" style="width:100%">↶ TAGASI AVALEHELE</button>
+</main>
+
 <main id="trainingScreen" class="hidden">
 <h1>Checkout-treening</h1>
 <div class="panel center">
@@ -671,6 +680,28 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 </div>
 <button class="secondary" id="trainingHistoryBtn" type="button" style="width:100%;margin-top:10px">TREENINGU AJALUGU</button>
 <button class="secondary" id="trainingHomeBtn" type="button" style="width:100%;margin-top:10px">↶ TAGASI AVALEHELE</button>
+</main>
+
+<main id="doublesTrainingScreen" class="hidden">
+<h1>Topeltide treening</h1>
+<div class="panel center">
+ <div class="tag" id="doublesTrainingProgress">TOPelt 1 / 21</div>
+ <div class="muted small" style="margin-top:10px">Tabatav topelt</div>
+ <div id="doublesTrainingTarget" style="font-size:58px;line-height:1.15;font-weight:900;margin:12px 0">D20</div>
+ <div class="muted small" id="doublesTrainingAllowance">Sul on 3 noolt</div>
+ <div class="muted small" style="margin-top:8px">Mitmenda noolega tabasid?</div>
+ <div id="doublesDartsChoices" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px"></div>
+ <button class="secondary danger" id="doublesTrainingMissedBtn" type="button" style="width:100%;margin-top:10px">EI ÕNNESTUNUD</button>
+</div>
+<button class="secondary" id="doublesTrainingHomeBtn" type="button" style="width:100%;margin-top:10px">↶ TAGASI AVALEHELE</button>
+</main>
+
+<main id="doublesTrainingEndScreen" class="hidden">
+<h1>Topeltide treeningu tulemus</h1>
+<div class="panel" id="doublesTrainingSummary"></div>
+<button class="primary" id="doublesTrainingAgainBtn" type="button" style="width:100%">UUS TREENING</button>
+<button class="secondary" id="doublesTrainingEndHistoryBtn" type="button" style="width:100%;margin-top:10px">TREENINGU AJALUGU</button>
+<button class="secondary" id="doublesTrainingEndHomeBtn" type="button" style="width:100%;margin-top:10px">TAGASI AVALEHELE</button>
 </main>
 
 <main id="trainingEndScreen" class="hidden">
@@ -699,7 +730,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 </div>
 <script>
 document.body.classList.toggle('phone-fit',/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches);
-const APP_VERSION=124;
+const APP_VERSION=125;
 const ACTIVE_GAME_KEY='dartsActiveGame';
 const $=id=>document.getElementById(id);
 let cfg={legs:3,start:501,out:'double'};
@@ -708,7 +739,11 @@ let botTurnToken=0;
 let legWinPopupTimer=null;
 let persistent=[];
 const TRAINING_HISTORY_KEY='dartsCheckoutTrainingHistory';
+const DOUBLES_TRAINING_HISTORY_KEY='dartsDoublesTrainingHistory';
 let trainingTasks=[], trainingAnswers=[], trainingCurrent=0;
+let doublesTasks=[], doublesAnswers=[], doublesCurrent=0, doublesAllowance=3, doublesThrown=0;
+let doublesTrainingHistory=[];
+try{doublesTrainingHistory=JSON.parse(localStorage.getItem(DOUBLES_TRAINING_HISTORY_KEY)||'[]');if(!Array.isArray(doublesTrainingHistory))doublesTrainingHistory=[];}catch(e){doublesTrainingHistory=[];}
 let trainingHistory=[];
 try{trainingHistory=JSON.parse(localStorage.getItem(TRAINING_HISTORY_KEY)||'[]');if(!Array.isArray(trainingHistory))trainingHistory=[];}catch(e){trainingHistory=[];}
 try{persistent=JSON.parse(localStorage.getItem('dartsHistory')||'[]');if(!Array.isArray(persistent))persistent=[];}catch(e){persistent=[];}
@@ -725,7 +760,7 @@ $('p2').addEventListener('input',saveSetup);
 $('gamesTotal').addEventListener('input',saveSetup);
 function save(){try{localStorage.setItem('dartsHistory',JSON.stringify(persistent));}catch(e){}}
 function updateHistoryPreview(){const count=new Set(persistent.map((h,i)=>h.seriesId||`legacy-${i}`)).size;$('historyPreview').textContent=count?`${count} salvestatud mängu.`:'Mänge pole veel salvestatud.';}
-function show(id){['setup','game','matchEnd','seriesEnd','trainingScreen','trainingEndScreen','trainingHistoryScreen','historyScreen'].forEach(x=>$(x).classList.toggle('hidden',x!==id));document.body.classList.toggle('playing',id==='game');document.body.classList.toggle('setup-fixed',id==='setup');$('closeGameBtn').classList.toggle('hidden',id!=='game');if(id==='historyScreen'||id==='setup')window.scrollTo(0,0);requestAnimationFrame(()=>{fitGameToScreen();updateWakeLock();});} 
+function show(id){['setup','game','matchEnd','seriesEnd','trainingSelectScreen','trainingScreen','trainingEndScreen','doublesTrainingScreen','doublesTrainingEndScreen','trainingHistoryScreen','historyScreen'].forEach(x=>$(x).classList.toggle('hidden',x!==id));document.body.classList.toggle('playing',id==='game');document.body.classList.toggle('setup-fixed',id==='setup');$('closeGameBtn').classList.toggle('hidden',id!=='game');if(id==='historyScreen'||id==='setup')window.scrollTo(0,0);requestAnimationFrame(()=>{fitGameToScreen();updateWakeLock();});} 
 
 
 function choices(id,values,selected,fn){$(id).innerHTML='';values.forEach(v=>{let b=document.createElement('button');b.className='choice'+(v[0]===selected?' active':'');b.textContent=v[1];b.onclick=()=>fn(v[0]);$(id).appendChild(b);});}
@@ -887,7 +922,7 @@ function buildCheckoutTargets(){
 const CHECKOUT_TARGETS=buildCheckoutTargets();
 function updateTrainingAccess(){
  const allowed=ownerEnabled();
- ['modeTrainingBtn','trainingHistoryBtn','trainingEndHistoryBtn'].forEach(id=>{
+ ['modeTrainingBtn','trainingHistoryBtn','trainingEndHistoryBtn','doublesTrainingEndHistoryBtn'].forEach(id=>{
   const el=$(id);if(el)el.classList.toggle('hidden',!allowed);
  });
 }
@@ -955,16 +990,69 @@ function renderTrainingSummary(session){
 function renderTrainingHistory(){
  if(!ownerEnabled()){goHomeFromTraining();return;}
  const list=$('trainingHistoryList');
- if(!trainingHistory.length){list.innerHTML='<div class="muted">Treeninguid pole veel salvestatud.</div>';return;}
- list.innerHTML=trainingHistory.map(session=>`
+ if(!trainingHistory.length&&!doublesTrainingHistory.length){list.innerHTML='<div class="muted">Treeninguid pole veel salvestatud.</div>';return;}
+ const checkoutHtml=trainingHistory.map(session=>`
  <div class="historyitem">
-  <b>${new Date(session.date).toLocaleString('et-EE')}</b>
+  <b>${new Date(session.date).toLocaleString('et-EE')} · Checkout-treening</b>
   <div class="history-avg-grid">
    <div class="history-avg-player"><div class="history-avg-label">ÕNNESTUMISI</div><div class="history-avg-value">${session.successes}/10</div></div>
    <div class="history-avg-player"><div class="history-avg-label">SEERIA TULEMUS</div><div class="history-avg-value">${session.percentage}%</div></div>
   </div>
   <div class="history-record-stats">${(session.tasks||[]).map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. Checkout ${item.checkout}</span><strong>${item.success?item.darts+' noolt':'Ei õnnestunud'}</strong></div>`).join('')}</div>
  </div>`).join('');
+ const doublesHtml=doublesTrainingHistory.map(session=>`
+ <div class="historyitem">
+  <b>${new Date(session.date).toLocaleString('et-EE')} · Topeltide treening</b>
+  <div class="history-avg-grid"><div class="history-avg-player"><div class="history-avg-label">TABAMUSI</div><div class="history-avg-value">${session.hits}/21</div></div><div class="history-avg-player"><div class="history-avg-label">TABAMUSPROTSENT</div><div class="history-avg-value">${session.percentage}%</div></div></div>
+  <div class="history-record-stats"><div class="history-record-stats-row"><span>Kõik visatud nooled</span><strong>${session.totalDarts}</strong></div><div class="history-record-stats-row"><span>Tabamata topeltid</span><strong>${session.failures}</strong></div>${(session.tasks||[]).map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. ${item.target==='BULL'?'Bullseye (50)':item.target}</span><strong>${item.success?item.darts+' nool':'Ei õnnestunud ('+item.darts+')'}</strong></div>`).join('')}</div>
+ </div>`).join('');
+ list.innerHTML=checkoutHtml+doublesHtml;
+}
+
+
+const DOUBLES_TARGETS=[...Array.from({length:20},(_,i)=>`D${i+1}`),'BULL'];
+function startDoublesTraining(){
+ if(!ownerEnabled()){alert('Treening on nähtav ainult kustutamisõigusega kasutajale.');return;}
+ doublesTasks=DOUBLES_TARGETS.slice();
+ for(let i=doublesTasks.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[doublesTasks[i],doublesTasks[j]]=[doublesTasks[j],doublesTasks[i]];}
+ doublesAnswers=[];doublesCurrent=0;doublesAllowance=3;doublesThrown=0;
+ renderDoublesTrainingTask();show('doublesTrainingScreen');
+}
+function renderDoublesTrainingTask(){
+ const target=doublesTasks[doublesCurrent];
+ $('doublesTrainingProgress').textContent=`TOPelt ${doublesCurrent+1} / ${doublesTasks.length}`;
+ $('doublesTrainingTarget').textContent=target==='BULL'?'BULLSEYE (50)':target;
+ $('doublesTrainingAllowance').textContent=`Sul on ${doublesAllowance} ${doublesAllowance===1?'nool':'noolt'}`;
+ $('doublesDartsChoices').innerHTML='';
+ for(let darts=1;darts<=doublesAllowance;darts++){
+  const button=document.createElement('button');button.type='button';button.className='choice';button.textContent=String(darts);
+  button.setAttribute('aria-label',`Tabasid ${darts}. noolega`);
+  button.addEventListener('click',()=>recordDoublesAnswer(darts,true));
+  $('doublesDartsChoices').appendChild(button);
+ }
+}
+function recordDoublesAnswer(darts,success){
+ darts=Math.max(1,Math.min(Number(darts)||doublesAllowance,doublesAllowance));
+ doublesAnswers.push({target:doublesTasks[doublesCurrent],available:doublesAllowance,darts,success});
+ doublesThrown+=darts;
+ // Iga topelt annab 3 noolt; kasutamata nooled kanduvad järgmisele topeltile.
+ doublesAllowance=Math.max(3,doublesAllowance+3-darts);
+ doublesCurrent++;
+ if(doublesCurrent<doublesTasks.length){renderDoublesTrainingTask();return;}
+ finishDoublesTraining();
+}
+function finishDoublesTraining(){
+ const hits=doublesAnswers.filter(x=>x.success).length;
+ const totalDarts=doublesAnswers.reduce((sum,x)=>sum+x.darts,0);
+ const percentage=totalDarts?Math.round(hits/totalDarts*100):0;
+ const session={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date:new Date().toISOString(),tasks:doublesAnswers.slice(),hits,failures:doublesAnswers.length-hits,totalDarts,percentage};
+ doublesTrainingHistory.unshift(session);doublesTrainingHistory=doublesTrainingHistory.slice(0,200);
+ try{localStorage.setItem(DOUBLES_TRAINING_HISTORY_KEY,JSON.stringify(doublesTrainingHistory));}catch(e){}
+ renderDoublesTrainingSummary(session);show('doublesTrainingEndScreen');
+}
+function renderDoublesTrainingSummary(session){
+ const rows=session.tasks.map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. ${item.target==='BULL'?'Bullseye (50)':item.target}</span><strong>${item.success?item.darts+' nool':'Ei õnnestunud ('+item.darts+')'}</strong></div>`).join('');
+ $('doublesTrainingSummary').innerHTML=`<div class="history-avg-grid"><div class="history-avg-player"><div class="history-avg-label">TABAMUSI</div><div class="history-avg-value">${session.hits}/21</div></div><div class="history-avg-player"><div class="history-avg-label">TABAMUSPROTSENT</div><div class="history-avg-value">${session.percentage}%</div></div></div><div class="history-record-stats"><div class="history-record-stats-row"><span>Kõik visatud nooled</span><strong>${session.totalDarts}</strong></div><div class="history-record-stats-row"><span>Tabamata topeltid</span><strong>${session.failures}</strong></div></div><div class="history-record-stats">${rows}</div>`;
 }
 
 function startSeries(){
@@ -1517,20 +1605,28 @@ $('modeTrainingBtn').onclick=()=>{
  if(!ownerEnabled())return;
  $('modeTrainingBtn').classList.add('active');$('modeTrainingBtn').setAttribute('aria-pressed','true');
  $('mode1v1Btn').classList.remove('active');$('mode1v1Btn').setAttribute('aria-pressed','false');
- startCheckoutTraining();
+ show('trainingSelectScreen');
 };
+$('checkoutTrainingStartBtn').onclick=startCheckoutTraining;
+$('doublesTrainingStartBtn').onclick=startDoublesTraining;
+$('trainingSelectHomeBtn').onclick=goHomeFromTraining;
 $('trainingMissedBtn').onclick=()=>recordTrainingAnswer(9,false);
+$('doublesTrainingMissedBtn').onclick=()=>recordDoublesAnswer(doublesAllowance,false);
+$('doublesTrainingHomeBtn').onclick=goHomeFromTraining;
+$('doublesTrainingEndHomeBtn').onclick=goHomeFromTraining;
+$('doublesTrainingAgainBtn').onclick=startDoublesTraining;
+$('doublesTrainingEndHistoryBtn').onclick=()=>{renderTrainingHistory();show('trainingHistoryScreen');};
 $('trainingHomeBtn').onclick=goHomeFromTraining;
 $('trainingEndHomeBtn').onclick=goHomeFromTraining;
 $('trainingAgainBtn').onclick=startCheckoutTraining;
 $('trainingHistoryBtn').onclick=()=>{renderTrainingHistory();show('trainingHistoryScreen');};
 $('trainingEndHistoryBtn').onclick=()=>{renderTrainingHistory();show('trainingHistoryScreen');};
-$('backTrainingBtn').onclick=()=>show('trainingScreen');
+$('backTrainingBtn').onclick=()=>show('trainingSelectScreen');
 $('clearTrainingHistoryBtn').onclick=()=>{
  if(!ownerEnabled())return;
- if(!confirm('Kas kustutan kogu checkout-treeningu ajaloo?'))return;
- trainingHistory=[];
- try{localStorage.setItem(TRAINING_HISTORY_KEY,'[]');}catch(e){}
+ if(!confirm('Kas kustutan kogu treeningute ajaloo?'))return;
+ trainingHistory=[];doublesTrainingHistory=[];
+ try{localStorage.setItem(TRAINING_HISTORY_KEY,'[]');localStorage.setItem(DOUBLES_TRAINING_HISTORY_KEY,'[]');}catch(e){}
  renderTrainingHistory();
 };
 
