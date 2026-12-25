@@ -627,7 +627,11 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 <div class="row" id="outChoices"></div>
 <button class="primary" id="startBtn">START</button>
 </div>
-<div class="panel"><h2>Salvestatud ajalugu</h2><div id="historyPreview" class="muted small">Mänge pole veel salvestatud.</div><button class="secondary" id="viewHistory" style="width:100%;margin-top:12px">VAATA AJALUGU</button></div>
+<div class="panel"><h2>Salvestatud ajalugu</h2><div id="historyPreview" class="muted small">Mänge pole veel salvestatud.</div><button class="secondary" id="viewHistory" style="width:100%;margin-top:12px">VAATA AJALUGU</button>
+<div class="row" id="modePanel" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+<button class="choice active" id="mode1v1Btn" type="button" aria-pressed="true">1:1</button>
+<button class="choice hidden" id="modeTrainingBtn" type="button" aria-pressed="false">TREENING</button>
+</div></div>
 </main>
 
 <main id="game" class="hidden">
@@ -655,6 +659,35 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 <button class="secondary" id="finishAppBtn" style="width:100%;margin-top:10px">LÕPETA</button>
 </main>
 
+<main id="trainingScreen" class="hidden">
+<h1>Checkout-treening</h1>
+<div class="panel center">
+ <div class="tag" id="trainingProgress">ÜLESANNE 1 / 10</div>
+ <div class="muted small" style="margin-top:10px">Lõpeta etteantud summa</div>
+ <div id="trainingTarget" style="font-size:64px;line-height:1.15;font-weight:900;margin:12px 0">—</div>
+ <div class="muted small">Kas lõpetasid checkout'i?</div>
+ <div id="trainingDartsChoices" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px"></div>
+ <button class="secondary danger" id="trainingMissedBtn" type="button" style="width:100%;margin-top:10px">EI ÕNNESTUNUD</button>
+</div>
+<button class="secondary" id="trainingHistoryBtn" type="button" style="width:100%;margin-top:10px">TREENINGU AJALUGU</button>
+<button class="secondary" id="trainingHomeBtn" type="button" style="width:100%;margin-top:10px">↶ TAGASI AVALEHELE</button>
+</main>
+
+<main id="trainingEndScreen" class="hidden">
+<h1>Treeningu tulemus</h1>
+<div class="panel" id="trainingSummary"></div>
+<button class="primary" id="trainingAgainBtn" type="button" style="width:100%">UUS TREENING</button>
+<button class="secondary" id="trainingEndHistoryBtn" type="button" style="width:100%;margin-top:10px">TREENINGU AJALUGU</button>
+<button class="secondary" id="trainingEndHomeBtn" type="button" style="width:100%;margin-top:10px">TAGASI AVALEHELE</button>
+</main>
+
+<main id="trainingHistoryScreen" class="hidden">
+<h1>Treeningu ajalugu</h1>
+<button class="secondary danger" id="clearTrainingHistoryBtn" type="button" style="width:100%;margin:0 0 8px">KUSTUTA TREENINGU AJALUGU</button>
+<button class="secondary" id="backTrainingBtn" type="button" style="width:100%;margin:0 0 12px">↶ TAGASI</button>
+<div class="panel" id="trainingHistoryList"></div>
+</main>
+
 <main id="historyScreen" class="hidden">
 <h1>Mängude ajalugu</h1>
 <div class="muted small" id="cloudStatus" style="margin:-8px 0 10px">Ühine ajalugu laadimata</div>
@@ -666,7 +699,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 </div>
 <script>
 document.body.classList.toggle('phone-fit',/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches);
-const APP_VERSION=123;
+const APP_VERSION=124;
 const ACTIVE_GAME_KEY='dartsActiveGame';
 const $=id=>document.getElementById(id);
 let cfg={legs:3,start:501,out:'double'};
@@ -674,6 +707,10 @@ let S=null, entry='', undoState=null, undoStack=[], redoStack=[], holdTimer=null
 let botTurnToken=0;
 let legWinPopupTimer=null;
 let persistent=[];
+const TRAINING_HISTORY_KEY='dartsCheckoutTrainingHistory';
+let trainingTasks=[], trainingAnswers=[], trainingCurrent=0;
+let trainingHistory=[];
+try{trainingHistory=JSON.parse(localStorage.getItem(TRAINING_HISTORY_KEY)||'[]');if(!Array.isArray(trainingHistory))trainingHistory=[];}catch(e){trainingHistory=[];}
 try{persistent=JSON.parse(localStorage.getItem('dartsHistory')||'[]');if(!Array.isArray(persistent))persistent=[];}catch(e){persistent=[];}
 let savedSetup={};
 try{savedSetup=JSON.parse(localStorage.getItem('dartsSetup')||'{}')||{};}catch(e){savedSetup={};}
@@ -688,7 +725,7 @@ $('p2').addEventListener('input',saveSetup);
 $('gamesTotal').addEventListener('input',saveSetup);
 function save(){try{localStorage.setItem('dartsHistory',JSON.stringify(persistent));}catch(e){}}
 function updateHistoryPreview(){const count=new Set(persistent.map((h,i)=>h.seriesId||`legacy-${i}`)).size;$('historyPreview').textContent=count?`${count} salvestatud mängu.`:'Mänge pole veel salvestatud.';}
-function show(id){['setup','game','matchEnd','seriesEnd','historyScreen'].forEach(x=>$(x).classList.toggle('hidden',x!==id));document.body.classList.toggle('playing',id==='game');document.body.classList.toggle('setup-fixed',id==='setup');$('closeGameBtn').classList.toggle('hidden',id!=='game');if(id==='historyScreen'||id==='setup')window.scrollTo(0,0);requestAnimationFrame(()=>{fitGameToScreen();updateWakeLock();});} 
+function show(id){['setup','game','matchEnd','seriesEnd','trainingScreen','trainingEndScreen','trainingHistoryScreen','historyScreen'].forEach(x=>$(x).classList.toggle('hidden',x!==id));document.body.classList.toggle('playing',id==='game');document.body.classList.toggle('setup-fixed',id==='setup');$('closeGameBtn').classList.toggle('hidden',id!=='game');if(id==='historyScreen'||id==='setup')window.scrollTo(0,0);requestAnimationFrame(()=>{fitGameToScreen();updateWakeLock();});} 
 
 
 function choices(id,values,selected,fn){$(id).innerHTML='';values.forEach(v=>{let b=document.createElement('button');b.className='choice'+(v[0]===selected?' active':'');b.textContent=v[1];b.onclick=()=>fn(v[0]);$(id).appendChild(b);});}
@@ -832,6 +869,104 @@ function applyBotVisit(throws){
  if(checkout){addVisit(before,used,true);finishLeg(i,used);return;}
  addVisit(sum,3,false);S.score[i]=before-sum;S.turn=0;render();$('entryDisplay').textContent=String(sum);$('entryHint').textContent=`SMART: ${throws.map(x=>x.label).join(' · ')} = ${sum}`;
 }
+
+// Checkout-treeningu sihtsummad: realistlikud 1–3 noole double-out checkout'id.
+function buildCheckoutTargets(){
+ const dartScores=[];
+ for(let n=1;n<=20;n++)dartScores.push(n,n*2,n*3);
+ dartScores.push(25,50);
+ const doubles=[];
+ for(let n=1;n<=20;n++)doubles.push(n*2);
+ doubles.push(50);
+ const possible=new Set();
+ doubles.forEach(last=>possible.add(last));
+ dartScores.forEach(a=>doubles.forEach(last=>{if(a+last<=170)possible.add(a+last);}));
+ dartScores.forEach(a=>dartScores.forEach(b=>doubles.forEach(last=>{if(a+b+last<=170)possible.add(a+b+last);})));
+ return [...possible].filter(score=>score>=2&&score<=170).sort((a,b)=>a-b);
+}
+const CHECKOUT_TARGETS=buildCheckoutTargets();
+function updateTrainingAccess(){
+ const allowed=ownerEnabled();
+ ['modeTrainingBtn','trainingHistoryBtn','trainingEndHistoryBtn'].forEach(id=>{
+  const el=$(id);if(el)el.classList.toggle('hidden',!allowed);
+ });
+}
+function goHomeFromTraining(){
+ $('mode1v1Btn').classList.add('active');
+ $('mode1v1Btn').setAttribute('aria-pressed','true');
+ $('modeTrainingBtn').classList.remove('active');
+ $('modeTrainingBtn').setAttribute('aria-pressed','false');
+ show('setup');
+}
+function startCheckoutTraining(){
+ if(!ownerEnabled()){alert('Treening on nähtav ainult kustutamisõigusega kasutajale.');return;}
+ trainingTasks=Array.from({length:10},()=>CHECKOUT_TARGETS[Math.floor(Math.random()*CHECKOUT_TARGETS.length)]);
+ trainingAnswers=[];trainingCurrent=0;
+ renderTrainingTask();
+ show('trainingScreen');
+}
+function renderTrainingTask(){
+ $('trainingProgress').textContent=`ÜLESANNE ${trainingCurrent+1} / 10`;
+ $('trainingTarget').textContent=String(trainingTasks[trainingCurrent]);
+ $('trainingDartsChoices').innerHTML='';
+ for(let darts=1;darts<=9;darts++){
+  const button=document.createElement('button');
+  button.type='button';button.className='choice';button.textContent=String(darts);
+  button.setAttribute('aria-label',`Õnnestus ${darts} noolega`);
+  button.addEventListener('click',()=>recordTrainingAnswer(darts,true));
+  $('trainingDartsChoices').appendChild(button);
+ }
+}
+function recordTrainingAnswer(darts,success){
+ trainingAnswers.push({checkout:trainingTasks[trainingCurrent],darts,success});
+ trainingCurrent++;
+ if(trainingCurrent<10){renderTrainingTask();return;}
+ finishCheckoutTraining();
+}
+function finishCheckoutTraining(){
+ const successes=trainingAnswers.filter(item=>item.success).length;
+ const percentage=Math.round(successes/trainingAnswers.length*100);
+ const totalDarts=trainingAnswers.reduce((sum,item)=>sum+item.darts,0);
+ const session={
+  id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+  date:new Date().toISOString(),
+  tasks:trainingAnswers.slice(),
+  successes,
+  failures:trainingAnswers.length-successes,
+  percentage,
+  totalDarts,
+  averageDarts:totalDarts/trainingAnswers.length
+ };
+ trainingHistory.unshift(session);
+ trainingHistory=trainingHistory.slice(0,200);
+ try{localStorage.setItem(TRAINING_HISTORY_KEY,JSON.stringify(trainingHistory));}catch(e){}
+ renderTrainingSummary(session);
+ show('trainingEndScreen');
+}
+function renderTrainingSummary(session){
+ const rows=session.tasks.map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. Checkout ${item.checkout}</span><strong>${item.success?item.darts+' noolt':'Ei õnnestunud'}</strong></div>`).join('');
+ $('trainingSummary').innerHTML=`
+ <div class="history-avg-grid">
+  <div class="history-avg-player"><div class="history-avg-label">ÕNNESTUMISI</div><div class="history-avg-value">${session.successes}/10</div></div>
+  <div class="history-avg-player"><div class="history-avg-label">SEERIA TULEMUS</div><div class="history-avg-value">${session.percentage}%</div></div>
+ </div>
+ <div class="history-record-stats">${rows}</div>`;
+}
+function renderTrainingHistory(){
+ if(!ownerEnabled()){goHomeFromTraining();return;}
+ const list=$('trainingHistoryList');
+ if(!trainingHistory.length){list.innerHTML='<div class="muted">Treeninguid pole veel salvestatud.</div>';return;}
+ list.innerHTML=trainingHistory.map(session=>`
+ <div class="historyitem">
+  <b>${new Date(session.date).toLocaleString('et-EE')}</b>
+  <div class="history-avg-grid">
+   <div class="history-avg-player"><div class="history-avg-label">ÕNNESTUMISI</div><div class="history-avg-value">${session.successes}/10</div></div>
+   <div class="history-avg-player"><div class="history-avg-label">SEERIA TULEMUS</div><div class="history-avg-value">${session.percentage}%</div></div>
+  </div>
+  <div class="history-record-stats">${(session.tasks||[]).map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. Checkout ${item.checkout}</span><strong>${item.success?item.darts+' noolt':'Ei õnnestunud'}</strong></div>`).join('')}</div>
+ </div>`).join('');
+}
+
 function startSeries(){
  saveSetup();
  let n=+$('gamesTotal').value;if(!Number.isInteger(n)||n<1||n>20){alert('Vali 1–20 mängu.');return;}
@@ -1137,6 +1272,7 @@ $('ownerModeBtn').onclick=()=>{
  if(value===null)return;
  if(value.trim())localStorage.setItem(OWNER_CODE_KEY,value.trim());else localStorage.removeItem(OWNER_CODE_KEY);
  renderHistory();
+ updateTrainingAccess();
 };
 async function loadCloudHistory(){
  const status=$('cloudStatus');status.textContent='Laen ühist ajalugu…';
@@ -1372,11 +1508,38 @@ function renderHistory(){
   save();renderHistory();updateHistoryPreview();
  }));
 }
+
+$('mode1v1Btn').onclick=()=>{
+ $('mode1v1Btn').classList.add('active');$('mode1v1Btn').setAttribute('aria-pressed','true');
+ $('modeTrainingBtn').classList.remove('active');$('modeTrainingBtn').setAttribute('aria-pressed','false');
+};
+$('modeTrainingBtn').onclick=()=>{
+ if(!ownerEnabled())return;
+ $('modeTrainingBtn').classList.add('active');$('modeTrainingBtn').setAttribute('aria-pressed','true');
+ $('mode1v1Btn').classList.remove('active');$('mode1v1Btn').setAttribute('aria-pressed','false');
+ startCheckoutTraining();
+};
+$('trainingMissedBtn').onclick=()=>recordTrainingAnswer(9,false);
+$('trainingHomeBtn').onclick=goHomeFromTraining;
+$('trainingEndHomeBtn').onclick=goHomeFromTraining;
+$('trainingAgainBtn').onclick=startCheckoutTraining;
+$('trainingHistoryBtn').onclick=()=>{renderTrainingHistory();show('trainingHistoryScreen');};
+$('trainingEndHistoryBtn').onclick=()=>{renderTrainingHistory();show('trainingHistoryScreen');};
+$('backTrainingBtn').onclick=()=>show('trainingScreen');
+$('clearTrainingHistoryBtn').onclick=()=>{
+ if(!ownerEnabled())return;
+ if(!confirm('Kas kustutan kogu checkout-treeningu ajaloo?'))return;
+ trainingHistory=[];
+ try{localStorage.setItem(TRAINING_HISTORY_KEY,'[]');}catch(e){}
+ renderTrainingHistory();
+};
+
 $('viewHistory').onclick=()=>{show('historyScreen');window.scrollTo(0,0);if(!localStorage.getItem(SHARED_CODE_KEY)){const code=prompt('Sisesta ühine mängukood (DARTS_SHARED_CODE):');if(code&&code.trim())localStorage.setItem(SHARED_CODE_KEY,code.trim());}loadCloudHistory();};
 $('backSetup').onclick=()=>show('setup');
 keypad();
 const restoredActiveGame=restoreActiveGame();
 updateHistoryPreview();
+updateTrainingAccess();
 if(localStorage.getItem(SHARED_CODE_KEY))loadCloudHistory();
 if(!restoredActiveGame)document.body.classList.add('setup-fixed');
 
