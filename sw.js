@@ -1,4 +1,4 @@
-const CACHE_NAME = "darts-score-v127";
+const CACHE_NAME = "darts-score-v128";
 const CORE = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE)));

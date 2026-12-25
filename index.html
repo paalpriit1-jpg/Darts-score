@@ -680,6 +680,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
  <div id="trainingDartsChoices" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px"></div>
  <button class="secondary danger" id="trainingMissedBtn" type="button" style="width:100%;margin-top:10px">EI ÕNNESTUNUD</button>
 </div>
+<button class="secondary" id="trainingUndoBtn" type="button" style="width:100%;margin-top:10px">↶ VÕTA TAGASI</button>
 <button class="secondary" id="trainingHistoryBtn" type="button" style="width:100%;margin-top:10px">TREENINGU AJALUGU</button>
 <button class="secondary" id="trainingHomeBtn" type="button" style="width:100%;margin-top:10px">↶ TAGASI AVALEHELE</button>
 </main>
@@ -696,6 +697,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
  <div id="doublesDartsChoices" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px"></div>
  <button class="secondary danger" id="doublesTrainingMissedBtn" type="button" style="width:100%;margin-top:10px">EI ÕNNESTUNUD</button>
 </div>
+<button class="secondary" id="doublesTrainingUndoBtn" type="button" style="width:100%;margin-top:10px">↶ VÕTA TAGASI</button>
 <button class="secondary" id="doublesTrainingHomeBtn" type="button" style="width:100%;margin-top:10px">↶ TAGASI AVALEHELE</button>
 </main>
 
@@ -710,12 +712,14 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
  <div class="muted small">Mitu noolt tabas?</div>
  <div id="sectorAccuracyChoices" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px"></div>
 </div>
+<button class="secondary" id="sectorAccuracyUndoBtn" type="button" style="width:100%;margin-top:10px">↶ VÕTA TAGASI</button>
 <button class="secondary" id="sectorAccuracyHomeBtn" type="button" style="width:100%;margin-top:10px">↶ TAGASI AVALEHELE</button>
 </main>
 
 <main id="sectorAccuracyEndScreen" class="hidden">
 <h1>Sektorite täpsuse tulemus</h1>
 <div class="panel" id="sectorAccuracySummary"></div>
+<button class="secondary" id="sectorAccuracyEndUndoBtn" type="button" style="width:100%;margin-top:10px">↶ VÕTA TAGASI</button>
 <button class="primary" id="sectorAccuracyAgainBtn" type="button" style="width:100%">UUS TREENING</button>
 <button class="secondary" id="sectorAccuracyEndHistoryBtn" type="button" style="width:100%;margin-top:10px">TREENINGU AJALUGU</button>
 <button class="secondary" id="sectorAccuracyEndHomeBtn" type="button" style="width:100%;margin-top:10px">TAGASI AVALEHELE</button>
@@ -724,6 +728,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 <main id="doublesTrainingEndScreen" class="hidden">
 <h1>Duublite treeningu tulemus</h1>
 <div class="panel" id="doublesTrainingSummary"></div>
+<button class="secondary" id="doublesTrainingEndUndoBtn" type="button" style="width:100%;margin-top:10px">↶ VÕTA TAGASI</button>
 <button class="primary" id="doublesTrainingAgainBtn" type="button" style="width:100%">UUS TREENING</button>
 <button class="secondary" id="doublesTrainingEndHistoryBtn" type="button" style="width:100%;margin-top:10px">TREENINGU AJALUGU</button>
 <button class="secondary" id="doublesTrainingEndHomeBtn" type="button" style="width:100%;margin-top:10px">TAGASI AVALEHELE</button>
@@ -732,6 +737,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 <main id="trainingEndScreen" class="hidden">
 <h1>Treeningu tulemus</h1>
 <div class="panel" id="trainingSummary"></div>
+<button class="secondary" id="trainingEndUndoBtn" type="button" style="width:100%;margin-top:10px">↶ VÕTA TAGASI</button>
 <button class="primary" id="trainingAgainBtn" type="button" style="width:100%">UUS TREENING</button>
 <button class="secondary" id="trainingEndHistoryBtn" type="button" style="width:100%;margin-top:10px">TREENINGU AJALUGU</button>
 <button class="secondary" id="trainingEndHomeBtn" type="button" style="width:100%;margin-top:10px">TAGASI AVALEHELE</button>
@@ -765,10 +771,10 @@ let legWinPopupTimer=null;
 let persistent=[];
 const TRAINING_HISTORY_KEY='dartsCheckoutTrainingHistory';
 const DOUBLES_TRAINING_HISTORY_KEY='dartsDoublesTrainingHistory';
-let trainingTasks=[], trainingAnswers=[], trainingCurrent=0;
-let doublesTasks=[], doublesAnswers=[], doublesCurrent=0, doublesAllowance=3, doublesThrown=0;
+let trainingTasks=[], trainingAnswers=[], trainingCurrent=0, trainingUndoStack=[], trainingLastSessionId=null;
+let doublesTasks=[], doublesAnswers=[], doublesCurrent=0, doublesAllowance=3, doublesThrown=0, doublesUndoStack=[], doublesLastSessionId=null;
 const SECTOR_ACCURACY_HISTORY_KEY='dartsSectorAccuracyTrainingHistory';
-let sectorAccuracyTasks=[], sectorAccuracyAnswers=[], sectorAccuracyCurrent=0, sectorAccuracyHistory=[];
+let sectorAccuracyTasks=[], sectorAccuracyAnswers=[], sectorAccuracyCurrent=0, sectorAccuracyHistory=[], sectorAccuracyUndoStack=[], sectorAccuracyLastSessionId=null;
 try{sectorAccuracyHistory=JSON.parse(localStorage.getItem(SECTOR_ACCURACY_HISTORY_KEY)||'[]');if(!Array.isArray(sectorAccuracyHistory))sectorAccuracyHistory=[];}catch(e){sectorAccuracyHistory=[];}
 let doublesTrainingHistory=[];
 try{doublesTrainingHistory=JSON.parse(localStorage.getItem(DOUBLES_TRAINING_HISTORY_KEY)||'[]');if(!Array.isArray(doublesTrainingHistory))doublesTrainingHistory=[];}catch(e){doublesTrainingHistory=[];}
@@ -964,7 +970,7 @@ function goHomeFromTraining(){
 function startCheckoutTraining(){
  if(!ownerEnabled()){alert('Treening on nähtav ainult kustutamisõigusega kasutajale.');return;}
  trainingTasks=Array.from({length:10},()=>CHECKOUT_TARGETS[Math.floor(Math.random()*CHECKOUT_TARGETS.length)]);
- trainingAnswers=[];trainingCurrent=0;
+ trainingAnswers=[];trainingCurrent=0;trainingUndoStack=[];trainingLastSessionId=null;
  renderTrainingTask();
  show('trainingScreen');
 }
@@ -981,6 +987,7 @@ function renderTrainingTask(){
  }
 }
 function recordTrainingAnswer(darts,success){
+ trainingUndoStack.push({answers:trainingAnswers.slice(),current:trainingCurrent});
  trainingAnswers.push({checkout:trainingTasks[trainingCurrent],darts,success});
  trainingCurrent++;
  if(trainingCurrent<10){renderTrainingTask();return;}
@@ -1000,6 +1007,7 @@ function finishCheckoutTraining(){
   totalDarts,
   averageDarts:totalDarts/trainingAnswers.length
  };
+ trainingLastSessionId=session.id;
  trainingHistory.unshift(session);
  trainingHistory=trainingHistory.slice(0,200);
  try{localStorage.setItem(TRAINING_HISTORY_KEY,JSON.stringify(trainingHistory));}catch(e){}
@@ -1049,7 +1057,7 @@ function startDoublesTraining(){
  if(!ownerEnabled()){alert('Treening on nähtav ainult kustutamisõigusega kasutajale.');return;}
  doublesTasks=DOUBLES_TARGETS.slice();
  for(let i=doublesTasks.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[doublesTasks[i],doublesTasks[j]]=[doublesTasks[j],doublesTasks[i]];}
- doublesAnswers=[];doublesCurrent=0;doublesAllowance=3;doublesThrown=0;
+ doublesAnswers=[];doublesCurrent=0;doublesAllowance=3;doublesThrown=0;doublesUndoStack=[];doublesLastSessionId=null;
  renderDoublesTrainingTask();show('doublesTrainingScreen');
 }
 function renderDoublesTrainingTask(){
@@ -1068,6 +1076,7 @@ function renderDoublesTrainingTask(){
  }
 }
 function recordDoublesAnswer(darts,success){
+ doublesUndoStack.push({answers:doublesAnswers.slice(),current:doublesCurrent,allowance:doublesAllowance,thrown:doublesThrown});
  darts=Math.max(1,Math.min(Number(darts)||doublesAllowance,doublesAllowance));
  doublesAnswers.push({target:doublesTasks[doublesCurrent],available:doublesAllowance,darts,success});
  doublesThrown+=darts;
@@ -1082,7 +1091,7 @@ function finishDoublesTraining(){
  const totalDarts=doublesAnswers.reduce((sum,x)=>sum+x.darts,0);
  const percentage=totalDarts?Math.round(hits/totalDarts*100):0;
  const session={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date:new Date().toISOString(),tasks:doublesAnswers.slice(),hits,failures:doublesAnswers.length-hits,totalDarts,percentage};
- doublesTrainingHistory.unshift(session);doublesTrainingHistory=doublesTrainingHistory.slice(0,200);
+ doublesLastSessionId=session.id;doublesTrainingHistory.unshift(session);doublesTrainingHistory=doublesTrainingHistory.slice(0,200);
  try{localStorage.setItem(DOUBLES_TRAINING_HISTORY_KEY,JSON.stringify(doublesTrainingHistory));}catch(e){}
  renderDoublesTrainingSummary(session);show('doublesTrainingEndScreen');
 }
@@ -1102,7 +1111,7 @@ function startSectorAccuracyTraining(){
  if(!ownerEnabled()){alert('Treening on nähtav ainult kustutamisõigusega kasutajale.');return;}
  sectorAccuracyTasks=SECTOR_ACCURACY_TARGETS.slice();
  for(let i=sectorAccuracyTasks.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[sectorAccuracyTasks[i],sectorAccuracyTasks[j]]=[sectorAccuracyTasks[j],sectorAccuracyTasks[i]];}
- sectorAccuracyAnswers=[];sectorAccuracyCurrent=0;renderSectorAccuracyTask();show('sectorAccuracyScreen');
+ sectorAccuracyAnswers=[];sectorAccuracyCurrent=0;sectorAccuracyUndoStack=[];sectorAccuracyLastSessionId=null;renderSectorAccuracyTask();show('sectorAccuracyScreen');
 }
 function renderSectorAccuracyTask(){
  const hits=sectorAccuracyAnswers.reduce((sum,x)=>sum+x.hits,0),thrown=sectorAccuracyAnswers.length*3;
@@ -1118,6 +1127,7 @@ function renderSectorAccuracyTask(){
  }
 }
 function recordSectorAccuracyAnswer(hits){
+ sectorAccuracyUndoStack.push({answers:sectorAccuracyAnswers.slice(),current:sectorAccuracyCurrent});
  sectorAccuracyAnswers.push({target:sectorAccuracyTasks[sectorAccuracyCurrent],hits});sectorAccuracyCurrent++;
  if(sectorAccuracyCurrent<sectorAccuracyTasks.length){renderSectorAccuracyTask();return;}
  finishSectorAccuracyTraining();
@@ -1125,12 +1135,29 @@ function recordSectorAccuracyAnswer(hits){
 function finishSectorAccuracyTraining(){
  const hits=sectorAccuracyAnswers.reduce((sum,x)=>sum+x.hits,0),totalDarts=sectorAccuracyAnswers.length*3;
  const session={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date:new Date().toISOString(),tasks:sectorAccuracyAnswers.slice(),hits,totalDarts,percentage:Math.round(hits/totalDarts*100)};
- sectorAccuracyHistory.unshift(session);sectorAccuracyHistory=sectorAccuracyHistory.slice(0,200);
+ sectorAccuracyLastSessionId=session.id;sectorAccuracyHistory.unshift(session);sectorAccuracyHistory=sectorAccuracyHistory.slice(0,200);
  try{localStorage.setItem(SECTOR_ACCURACY_HISTORY_KEY,JSON.stringify(sectorAccuracyHistory));}catch(e){}
  const byType={S:0,D:0,T:0,BULLSEYE:0};
  session.tasks.forEach(x=>{const key=x.target==='BULLSEYE'?'BULLSEYE':x.target[0];byType[key]+=x.hits;});
  $('sectorAccuracySummary').innerHTML=`<div class="history-avg-grid"><div class="history-avg-player"><div class="history-avg-label">TABAMUSI</div><div class="history-avg-value">${hits}/${totalDarts}</div></div><div class="history-avg-player"><div class="history-avg-label">TABAVUS</div><div class="history-avg-value">${session.percentage}%</div></div></div><div class="history-record-stats">${Object.entries(byType).map(([key,value])=>`<div class="history-record-stats-row"><span>${key==='BULLSEYE'?'Bullseye':key==='S'?'Single':key==='D'?'Duubel':'Triple'}</span><strong>${value}/${key==='BULLSEYE'?3:60} (${Math.round(value/(key==='BULLSEYE'?3:60)*100)}%)</strong></div>`).join('')}</div>`;
  show('sectorAccuracyEndScreen');
+}
+
+
+function undoCheckoutTraining(){
+ if(!trainingUndoStack.length)return;
+ if(trainingLastSessionId){trainingHistory=trainingHistory.filter(x=>x.id!==trainingLastSessionId);try{localStorage.setItem(TRAINING_HISTORY_KEY,JSON.stringify(trainingHistory));}catch(e){}trainingLastSessionId=null;}
+ const previous=trainingUndoStack.pop();trainingAnswers=previous.answers;trainingCurrent=previous.current;renderTrainingTask();show('trainingScreen');
+}
+function undoDoublesTraining(){
+ if(!doublesUndoStack.length)return;
+ if(doublesLastSessionId){doublesTrainingHistory=doublesTrainingHistory.filter(x=>x.id!==doublesLastSessionId);try{localStorage.setItem(DOUBLES_TRAINING_HISTORY_KEY,JSON.stringify(doublesTrainingHistory));}catch(e){}doublesLastSessionId=null;}
+ const previous=doublesUndoStack.pop();doublesAnswers=previous.answers;doublesCurrent=previous.current;doublesAllowance=previous.allowance;doublesThrown=previous.thrown;renderDoublesTrainingTask();show('doublesTrainingScreen');
+}
+function undoSectorAccuracyTraining(){
+ if(!sectorAccuracyUndoStack.length)return;
+ if(sectorAccuracyLastSessionId){sectorAccuracyHistory=sectorAccuracyHistory.filter(x=>x.id!==sectorAccuracyLastSessionId);try{localStorage.setItem(SECTOR_ACCURACY_HISTORY_KEY,JSON.stringify(sectorAccuracyHistory));}catch(e){}sectorAccuracyLastSessionId=null;}
+ const previous=sectorAccuracyUndoStack.pop();sectorAccuracyAnswers=previous.answers;sectorAccuracyCurrent=previous.current;renderSectorAccuracyTask();show('sectorAccuracyScreen');
 }
 
 function startSeries(){
@@ -1686,6 +1713,10 @@ $('modeTrainingBtn').onclick=()=>{
  show('trainingSelectScreen');
 };
 $('checkoutTrainingStartBtn').onclick=startCheckoutTraining;
+$('trainingUndoBtn').onclick=undoCheckoutTraining;$('trainingEndUndoBtn').onclick=undoCheckoutTraining;
+$('doublesTrainingUndoBtn').onclick=undoDoublesTraining;$('doublesTrainingEndUndoBtn').onclick=undoDoublesTraining;
+$('sectorAccuracyUndoBtn').onclick=undoSectorAccuracyTraining;$('sectorAccuracyEndUndoBtn').onclick=undoSectorAccuracyTraining;
+
 $('doublesTrainingStartBtn').onclick=startDoublesTraining;
 $('sectorAccuracyStartBtn').onclick=startSectorAccuracyTraining;
 $('sectorAccuracyHomeBtn').onclick=goHomeFromTraining;
