@@ -24,6 +24,7 @@ header{display:flex;align-items:center;justify-content:space-between;margin-bott
 .logo{font-size:22px;font-weight:900;letter-spacing:1.5px}.tag{font-size:10px;color:var(--muted);letter-spacing:1.5px}
 h1{font-size:24px;margin:12px 0 18px}h2{font-size:17px;margin:0 0 12px}
 .panel{background:var(--panel);border:1px solid #31485a;border-radius:16px;padding:15px;margin:12px 0}
+.doubles-live-stats{display:flex;justify-content:space-between;align-items:flex-start;margin:8px 0 4px}.doubles-live-stat{display:flex;flex-direction:column;align-items:flex-start;gap:0;min-width:76px}.doubles-live-stat:last-child{align-items:flex-end;text-align:right}.doubles-live-stat strong{font-size:30px;line-height:1.05;font-weight:900;font-variant-numeric:tabular-nums}.doubles-live-stat span{font-size:10px;letter-spacing:1px;color:var(--muted);font-weight:700}
 label{display:block;color:var(--muted);font-size:12px;margin:12px 0 7px}
 input,select{width:100%;background:#142330;color:var(--white);border:1px solid var(--line);border-radius:10px;padding:13px;font-size:16px;outline:none}
 .row{display:flex;gap:9px}.row>*{flex:1;min-width:0}
@@ -663,7 +664,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 <h1>Treening</h1>
 <div class="panel">
  <button class="primary" id="checkoutTrainingStartBtn" type="button">CHECKOUT-TREENING</button>
- <button class="primary" id="doublesTrainingStartBtn" type="button">TOPELTIDE TREENING</button>
+ <button class="primary" id="doublesTrainingStartBtn" type="button">DUUBLITE TREENING</button>
 </div>
 <button class="secondary" id="trainingSelectHomeBtn" type="button" style="width:100%">↶ TAGASI AVALEHELE</button>
 </main>
@@ -683,13 +684,14 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 </main>
 
 <main id="doublesTrainingScreen" class="hidden">
-<h1>Topeltide treening</h1>
+<h1>Duublite treening</h1>
 <div class="panel center">
- <div class="tag" id="doublesTrainingProgress">TOPelt 1 / 21</div>
- <div class="muted small" style="margin-top:10px">Tabatav topelt</div>
+ <div class="tag" id="doublesTrainingProgress">DUUBEL 1 / 21</div>
+ <div class="doubles-live-stats">
+  <div class="doubles-live-stat"><strong id="doublesTrainingAllowance">3</strong><span>NOOLT</span></div>
+  <div class="doubles-live-stat"><strong id="doublesTrainingLivePercent">0%</strong><span>TABAVUS</span></div>
+ </div>
  <div id="doublesTrainingTarget" style="font-size:58px;line-height:1.15;font-weight:900;margin:12px 0">D20</div>
- <div class="muted small" id="doublesTrainingAllowance">Sul on 3 noolt</div>
- <div class="muted small" style="margin-top:8px">Mitmenda noolega tabasid?</div>
  <div id="doublesDartsChoices" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px"></div>
  <button class="secondary danger" id="doublesTrainingMissedBtn" type="button" style="width:100%;margin-top:10px">EI ÕNNESTUNUD</button>
 </div>
@@ -697,7 +699,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 </main>
 
 <main id="doublesTrainingEndScreen" class="hidden">
-<h1>Topeltide treeningu tulemus</h1>
+<h1>Duublite treeningu tulemus</h1>
 <div class="panel" id="doublesTrainingSummary"></div>
 <button class="primary" id="doublesTrainingAgainBtn" type="button" style="width:100%">UUS TREENING</button>
 <button class="secondary" id="doublesTrainingEndHistoryBtn" type="button" style="width:100%;margin-top:10px">TREENINGU AJALUGU</button>
@@ -1002,9 +1004,9 @@ function renderTrainingHistory(){
  </div>`).join('');
  const doublesHtml=doublesTrainingHistory.map(session=>`
  <div class="historyitem">
-  <b>${new Date(session.date).toLocaleString('et-EE')} · Topeltide treening</b>
+  <b>${new Date(session.date).toLocaleString('et-EE')} · Duublite treening</b>
   <div class="history-avg-grid"><div class="history-avg-player"><div class="history-avg-label">TABAMUSI</div><div class="history-avg-value">${session.hits}/21</div></div><div class="history-avg-player"><div class="history-avg-label">TABAMUSPROTSENT</div><div class="history-avg-value">${session.percentage}%</div></div></div>
-  <div class="history-record-stats"><div class="history-record-stats-row"><span>Kõik visatud nooled</span><strong>${session.totalDarts}</strong></div><div class="history-record-stats-row"><span>Tabamata topeltid</span><strong>${session.failures}</strong></div>${(session.tasks||[]).map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. ${item.target==='BULL'?'Bullseye (50)':item.target}</span><strong>${item.success?item.darts+' nool':'Ei õnnestunud ('+item.darts+')'}</strong></div>`).join('')}</div>
+  <div class="history-record-stats"><div class="history-record-stats-row"><span>Kõik visatud nooled</span><strong>${session.totalDarts}</strong></div><div class="history-record-stats-row"><span>Tabamata duublid</span><strong>${session.failures}</strong></div>${(session.tasks||[]).map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. ${item.target==='BULL'?'Bullseye (50)':item.target}</span><strong>${item.success?item.darts+' nool':'Ei õnnestunud ('+item.darts+')'}</strong></div>`).join('')}</div>
  </div>`).join('');
  list.innerHTML=checkoutHtml+doublesHtml;
 }
@@ -1020,9 +1022,11 @@ function startDoublesTraining(){
 }
 function renderDoublesTrainingTask(){
  const target=doublesTasks[doublesCurrent];
- $('doublesTrainingProgress').textContent=`TOPelt ${doublesCurrent+1} / ${doublesTasks.length}`;
+ $('doublesTrainingProgress').textContent=`DUUBEL ${doublesCurrent+1} / ${doublesTasks.length}`;
  $('doublesTrainingTarget').textContent=target==='BULL'?'BULLSEYE (50)':target;
- $('doublesTrainingAllowance').textContent=`Sul on ${doublesAllowance} ${doublesAllowance===1?'nool':'noolt'}`;
+ $('doublesTrainingAllowance').textContent=String(doublesAllowance);
+ const liveHits=doublesAnswers.filter(x=>x.success).length;
+ $('doublesTrainingLivePercent').textContent=`${doublesThrown?Math.round(liveHits/doublesThrown*100):0}%`;
  $('doublesDartsChoices').innerHTML='';
  for(let darts=1;darts<=doublesAllowance;darts++){
   const button=document.createElement('button');button.type='button';button.className='choice';button.textContent=String(darts);
@@ -1052,7 +1056,7 @@ function finishDoublesTraining(){
 }
 function renderDoublesTrainingSummary(session){
  const rows=session.tasks.map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. ${item.target==='BULL'?'Bullseye (50)':item.target}</span><strong>${item.success?item.darts+' nool':'Ei õnnestunud ('+item.darts+')'}</strong></div>`).join('');
- $('doublesTrainingSummary').innerHTML=`<div class="history-avg-grid"><div class="history-avg-player"><div class="history-avg-label">TABAMUSI</div><div class="history-avg-value">${session.hits}/21</div></div><div class="history-avg-player"><div class="history-avg-label">TABAMUSPROTSENT</div><div class="history-avg-value">${session.percentage}%</div></div></div><div class="history-record-stats"><div class="history-record-stats-row"><span>Kõik visatud nooled</span><strong>${session.totalDarts}</strong></div><div class="history-record-stats-row"><span>Tabamata topeltid</span><strong>${session.failures}</strong></div></div><div class="history-record-stats">${rows}</div>`;
+ $('doublesTrainingSummary').innerHTML=`<div class="history-avg-grid"><div class="history-avg-player"><div class="history-avg-label">TABAMUSI</div><div class="history-avg-value">${session.hits}/21</div></div><div class="history-avg-player"><div class="history-avg-label">TABAMUSPROTSENT</div><div class="history-avg-value">${session.percentage}%</div></div></div><div class="history-record-stats"><div class="history-record-stats-row"><span>Kõik visatud nooled</span><strong>${session.totalDarts}</strong></div><div class="history-record-stats-row"><span>Tabamata duublid</span><strong>${session.failures}</strong></div></div><div class="history-record-stats">${rows}</div>`;
 }
 
 function startSeries(){
