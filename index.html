@@ -665,6 +665,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 <div class="panel">
  <button class="primary" id="checkoutTrainingStartBtn" type="button">CHECKOUT-TREENING</button>
  <button class="primary" id="doublesTrainingStartBtn" type="button">DUUBLITE TREENING</button>
+ <button class="primary" id="sectorAccuracyStartBtn" type="button">SEKTORITE TÄPSUS</button>
 </div>
 <button class="secondary" id="trainingSelectHomeBtn" type="button" style="width:100%">↶ TAGASI AVALEHELE</button>
 </main>
@@ -696,6 +697,28 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
  <button class="secondary danger" id="doublesTrainingMissedBtn" type="button" style="width:100%;margin-top:10px">EI ÕNNESTUNUD</button>
 </div>
 <button class="secondary" id="doublesTrainingHomeBtn" type="button" style="width:100%;margin-top:10px">↶ TAGASI AVALEHELE</button>
+</main>
+
+<main id="sectorAccuracyScreen" class="hidden">
+<h1>Sektorite täpsus</h1>
+<div class="panel center">
+ <div class="doubles-live-stats">
+  <div class="doubles-live-stat"><strong id="sectorAccuracyProgress">1 / 61</strong><span>SIHTMÄRK</span></div>
+  <div class="doubles-live-stat"><strong id="sectorAccuracyLivePercent">0%</strong><span>TABAVUS</span></div>
+ </div>
+ <div id="sectorAccuracyTarget" style="font-size:64px;line-height:1.15;font-weight:900;margin:18px 0">T20</div>
+ <div class="muted small">Mitu noolt tabas?</div>
+ <div id="sectorAccuracyChoices" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px"></div>
+</div>
+<button class="secondary" id="sectorAccuracyHomeBtn" type="button" style="width:100%;margin-top:10px">↶ TAGASI AVALEHELE</button>
+</main>
+
+<main id="sectorAccuracyEndScreen" class="hidden">
+<h1>Sektorite täpsuse tulemus</h1>
+<div class="panel" id="sectorAccuracySummary"></div>
+<button class="primary" id="sectorAccuracyAgainBtn" type="button" style="width:100%">UUS TREENING</button>
+<button class="secondary" id="sectorAccuracyEndHistoryBtn" type="button" style="width:100%;margin-top:10px">TREENINGU AJALUGU</button>
+<button class="secondary" id="sectorAccuracyEndHomeBtn" type="button" style="width:100%;margin-top:10px">TAGASI AVALEHELE</button>
 </main>
 
 <main id="doublesTrainingEndScreen" class="hidden">
@@ -732,7 +755,7 @@ body.setup-fixed #setup button,body.setup-fixed #setup input{touch-action:manipu
 </div>
 <script>
 document.body.classList.toggle('phone-fit',/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches);
-const APP_VERSION=125;
+const APP_VERSION=127;
 const ACTIVE_GAME_KEY='dartsActiveGame';
 const $=id=>document.getElementById(id);
 let cfg={legs:3,start:501,out:'double'};
@@ -744,6 +767,9 @@ const TRAINING_HISTORY_KEY='dartsCheckoutTrainingHistory';
 const DOUBLES_TRAINING_HISTORY_KEY='dartsDoublesTrainingHistory';
 let trainingTasks=[], trainingAnswers=[], trainingCurrent=0;
 let doublesTasks=[], doublesAnswers=[], doublesCurrent=0, doublesAllowance=3, doublesThrown=0;
+const SECTOR_ACCURACY_HISTORY_KEY='dartsSectorAccuracyTrainingHistory';
+let sectorAccuracyTasks=[], sectorAccuracyAnswers=[], sectorAccuracyCurrent=0, sectorAccuracyHistory=[];
+try{sectorAccuracyHistory=JSON.parse(localStorage.getItem(SECTOR_ACCURACY_HISTORY_KEY)||'[]');if(!Array.isArray(sectorAccuracyHistory))sectorAccuracyHistory=[];}catch(e){sectorAccuracyHistory=[];}
 let doublesTrainingHistory=[];
 try{doublesTrainingHistory=JSON.parse(localStorage.getItem(DOUBLES_TRAINING_HISTORY_KEY)||'[]');if(!Array.isArray(doublesTrainingHistory))doublesTrainingHistory=[];}catch(e){doublesTrainingHistory=[];}
 let trainingHistory=[];
@@ -762,7 +788,7 @@ $('p2').addEventListener('input',saveSetup);
 $('gamesTotal').addEventListener('input',saveSetup);
 function save(){try{localStorage.setItem('dartsHistory',JSON.stringify(persistent));}catch(e){}}
 function updateHistoryPreview(){const count=new Set(persistent.map((h,i)=>h.seriesId||`legacy-${i}`)).size;$('historyPreview').textContent=count?`${count} salvestatud mängu.`:'Mänge pole veel salvestatud.';}
-function show(id){['setup','game','matchEnd','seriesEnd','trainingSelectScreen','trainingScreen','trainingEndScreen','doublesTrainingScreen','doublesTrainingEndScreen','trainingHistoryScreen','historyScreen'].forEach(x=>$(x).classList.toggle('hidden',x!==id));document.body.classList.toggle('playing',id==='game');document.body.classList.toggle('setup-fixed',id==='setup');$('closeGameBtn').classList.toggle('hidden',id!=='game');if(id==='historyScreen'||id==='setup')window.scrollTo(0,0);requestAnimationFrame(()=>{fitGameToScreen();updateWakeLock();});} 
+function show(id){['setup','game','matchEnd','seriesEnd','trainingSelectScreen','trainingScreen','trainingEndScreen','doublesTrainingScreen','doublesTrainingEndScreen','sectorAccuracyScreen','sectorAccuracyEndScreen','trainingHistoryScreen','historyScreen'].forEach(x=>$(x).classList.toggle('hidden',x!==id));document.body.classList.toggle('playing',id==='game');document.body.classList.toggle('setup-fixed',id==='setup');$('closeGameBtn').classList.toggle('hidden',id!=='game');if(id==='historyScreen'||id==='setup')window.scrollTo(0,0);requestAnimationFrame(()=>{fitGameToScreen();updateWakeLock();});} 
 
 
 function choices(id,values,selected,fn){$(id).innerHTML='';values.forEach(v=>{let b=document.createElement('button');b.className='choice'+(v[0]===selected?' active':'');b.textContent=v[1];b.onclick=()=>fn(v[0]);$(id).appendChild(b);});}
@@ -924,7 +950,7 @@ function buildCheckoutTargets(){
 const CHECKOUT_TARGETS=buildCheckoutTargets();
 function updateTrainingAccess(){
  const allowed=ownerEnabled();
- ['modeTrainingBtn','trainingHistoryBtn','trainingEndHistoryBtn','doublesTrainingEndHistoryBtn'].forEach(id=>{
+ ['modeTrainingBtn','trainingHistoryBtn','trainingEndHistoryBtn','doublesTrainingEndHistoryBtn','sectorAccuracyEndHistoryBtn'].forEach(id=>{
   const el=$(id);if(el)el.classList.toggle('hidden',!allowed);
  });
 }
@@ -992,7 +1018,7 @@ function renderTrainingSummary(session){
 function renderTrainingHistory(){
  if(!ownerEnabled()){goHomeFromTraining();return;}
  const list=$('trainingHistoryList');
- if(!trainingHistory.length&&!doublesTrainingHistory.length){list.innerHTML='<div class="muted">Treeninguid pole veel salvestatud.</div>';return;}
+ if(!trainingHistory.length&&!doublesTrainingHistory.length&&!sectorAccuracyHistory.length){list.innerHTML='<div class="muted">Treeninguid pole veel salvestatud.</div>';return;}
  const checkoutHtml=trainingHistory.map(session=>`
  <div class="historyitem">
   <b>${new Date(session.date).toLocaleString('et-EE')} · Checkout-treening</b>
@@ -1008,7 +1034,13 @@ function renderTrainingHistory(){
   <div class="history-avg-grid"><div class="history-avg-player"><div class="history-avg-label">TABAMUSI</div><div class="history-avg-value">${session.hits}/21</div></div><div class="history-avg-player"><div class="history-avg-label">TABAMUSPROTSENT</div><div class="history-avg-value">${session.percentage}%</div></div></div>
   <div class="history-record-stats"><div class="history-record-stats-row"><span>Kõik visatud nooled</span><strong>${session.totalDarts}</strong></div><div class="history-record-stats-row"><span>Tabamata duublid</span><strong>${session.failures}</strong></div>${(session.tasks||[]).map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. ${item.target==='BULL'?'Bullseye (50)':item.target}</span><strong>${item.success?item.darts+' nool':'Ei õnnestunud ('+item.darts+')'}</strong></div>`).join('')}</div>
  </div>`).join('');
- list.innerHTML=checkoutHtml+doublesHtml;
+ const sectorHtml=sectorAccuracyHistory.map(session=>`
+ <div class="historyitem">
+  <b>${new Date(session.date).toLocaleString('et-EE')} · Sektorite täpsus</b>
+  <div class="history-avg-grid"><div class="history-avg-player"><div class="history-avg-label">TABAMUSI</div><div class="history-avg-value">${session.hits}/${session.totalDarts}</div></div><div class="history-avg-player"><div class="history-avg-label">TABAVUS</div><div class="history-avg-value">${session.percentage}%</div></div></div>
+  <div class="history-record-stats">${(session.tasks||[]).map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. ${item.target}</span><strong>${item.hits}/3</strong></div>`).join('')}</div>
+ </div>`).join('');
+ list.innerHTML=checkoutHtml+doublesHtml+sectorHtml;
 }
 
 
@@ -1057,6 +1089,48 @@ function finishDoublesTraining(){
 function renderDoublesTrainingSummary(session){
  const rows=session.tasks.map((item,index)=>`<div class="history-record-stats-row"><span>${index+1}. ${item.target==='BULL'?'Bullseye (50)':item.target}</span><strong>${item.success?item.darts+' nool':'Ei õnnestunud ('+item.darts+')'}</strong></div>`).join('');
  $('doublesTrainingSummary').innerHTML=`<div class="history-avg-grid"><div class="history-avg-player"><div class="history-avg-label">TABAMUSI</div><div class="history-avg-value">${session.hits}/21</div></div><div class="history-avg-player"><div class="history-avg-label">TABAMUSPROTSENT</div><div class="history-avg-value">${session.percentage}%</div></div></div><div class="history-record-stats"><div class="history-record-stats-row"><span>Kõik visatud nooled</span><strong>${session.totalDarts}</strong></div><div class="history-record-stats-row"><span>Tabamata duublid</span><strong>${session.failures}</strong></div></div><div class="history-record-stats">${rows}</div>`;
+}
+
+
+const SECTOR_ACCURACY_TARGETS=[
+ ...Array.from({length:20},(_,i)=>`S${i+1}`),
+ ...Array.from({length:20},(_,i)=>`D${i+1}`),
+ ...Array.from({length:20},(_,i)=>`T${i+1}`),
+ 'BULLSEYE'
+];
+function startSectorAccuracyTraining(){
+ if(!ownerEnabled()){alert('Treening on nähtav ainult kustutamisõigusega kasutajale.');return;}
+ sectorAccuracyTasks=SECTOR_ACCURACY_TARGETS.slice();
+ for(let i=sectorAccuracyTasks.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[sectorAccuracyTasks[i],sectorAccuracyTasks[j]]=[sectorAccuracyTasks[j],sectorAccuracyTasks[i]];}
+ sectorAccuracyAnswers=[];sectorAccuracyCurrent=0;renderSectorAccuracyTask();show('sectorAccuracyScreen');
+}
+function renderSectorAccuracyTask(){
+ const hits=sectorAccuracyAnswers.reduce((sum,x)=>sum+x.hits,0),thrown=sectorAccuracyAnswers.length*3;
+ $('sectorAccuracyProgress').textContent=`${sectorAccuracyCurrent+1} / ${sectorAccuracyTasks.length}`;
+ $('sectorAccuracyTarget').textContent=sectorAccuracyTasks[sectorAccuracyCurrent];
+ $('sectorAccuracyLivePercent').textContent=`${thrown?Math.round(hits/thrown*100):0}%`;
+ $('sectorAccuracyChoices').innerHTML='';
+ for(let count=0;count<=3;count++){
+  const button=document.createElement('button');button.type='button';button.className='choice';button.textContent=String(count);
+  button.setAttribute('aria-label',`${count} tabamust kolmest noolest`);
+  button.addEventListener('click',()=>recordSectorAccuracyAnswer(count));
+  $('sectorAccuracyChoices').appendChild(button);
+ }
+}
+function recordSectorAccuracyAnswer(hits){
+ sectorAccuracyAnswers.push({target:sectorAccuracyTasks[sectorAccuracyCurrent],hits});sectorAccuracyCurrent++;
+ if(sectorAccuracyCurrent<sectorAccuracyTasks.length){renderSectorAccuracyTask();return;}
+ finishSectorAccuracyTraining();
+}
+function finishSectorAccuracyTraining(){
+ const hits=sectorAccuracyAnswers.reduce((sum,x)=>sum+x.hits,0),totalDarts=sectorAccuracyAnswers.length*3;
+ const session={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date:new Date().toISOString(),tasks:sectorAccuracyAnswers.slice(),hits,totalDarts,percentage:Math.round(hits/totalDarts*100)};
+ sectorAccuracyHistory.unshift(session);sectorAccuracyHistory=sectorAccuracyHistory.slice(0,200);
+ try{localStorage.setItem(SECTOR_ACCURACY_HISTORY_KEY,JSON.stringify(sectorAccuracyHistory));}catch(e){}
+ const byType={S:0,D:0,T:0,BULLSEYE:0};
+ session.tasks.forEach(x=>{const key=x.target==='BULLSEYE'?'BULLSEYE':x.target[0];byType[key]+=x.hits;});
+ $('sectorAccuracySummary').innerHTML=`<div class="history-avg-grid"><div class="history-avg-player"><div class="history-avg-label">TABAMUSI</div><div class="history-avg-value">${hits}/${totalDarts}</div></div><div class="history-avg-player"><div class="history-avg-label">TABAVUS</div><div class="history-avg-value">${session.percentage}%</div></div></div><div class="history-record-stats">${Object.entries(byType).map(([key,value])=>`<div class="history-record-stats-row"><span>${key==='BULLSEYE'?'Bullseye':key==='S'?'Single':key==='D'?'Duubel':'Triple'}</span><strong>${value}/${key==='BULLSEYE'?3:60} (${Math.round(value/(key==='BULLSEYE'?3:60)*100)}%)</strong></div>`).join('')}</div>`;
+ show('sectorAccuracyEndScreen');
 }
 
 function startSeries(){
@@ -1613,6 +1687,11 @@ $('modeTrainingBtn').onclick=()=>{
 };
 $('checkoutTrainingStartBtn').onclick=startCheckoutTraining;
 $('doublesTrainingStartBtn').onclick=startDoublesTraining;
+$('sectorAccuracyStartBtn').onclick=startSectorAccuracyTraining;
+$('sectorAccuracyHomeBtn').onclick=goHomeFromTraining;
+$('sectorAccuracyAgainBtn').onclick=startSectorAccuracyTraining;
+$('sectorAccuracyEndHomeBtn').onclick=goHomeFromTraining;
+$('sectorAccuracyEndHistoryBtn').onclick=()=>{renderTrainingHistory();show('trainingHistoryScreen');};
 $('trainingSelectHomeBtn').onclick=goHomeFromTraining;
 $('trainingMissedBtn').onclick=()=>recordTrainingAnswer(9,false);
 $('doublesTrainingMissedBtn').onclick=()=>recordDoublesAnswer(doublesAllowance,false);
@@ -1629,8 +1708,8 @@ $('backTrainingBtn').onclick=()=>show('trainingSelectScreen');
 $('clearTrainingHistoryBtn').onclick=()=>{
  if(!ownerEnabled())return;
  if(!confirm('Kas kustutan kogu treeningute ajaloo?'))return;
- trainingHistory=[];doublesTrainingHistory=[];
- try{localStorage.setItem(TRAINING_HISTORY_KEY,'[]');localStorage.setItem(DOUBLES_TRAINING_HISTORY_KEY,'[]');}catch(e){}
+ trainingHistory=[];doublesTrainingHistory=[];sectorAccuracyHistory=[];
+ try{localStorage.setItem(TRAINING_HISTORY_KEY,'[]');localStorage.setItem(DOUBLES_TRAINING_HISTORY_KEY,'[]');localStorage.setItem(SECTOR_ACCURACY_HISTORY_KEY,'[]');}catch(e){}
  renderTrainingHistory();
 };
 
