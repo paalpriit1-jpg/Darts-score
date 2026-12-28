@@ -809,28 +809,29 @@ function stat(){return {points:0,darts:0,high:0,visits:0};}
 function avg(x){return x.darts?(x.points/x.darts*3).toFixed(2):'0.00';}
 function normName(name){return String(name||'').trim().toLocaleLowerCase('et-EE');}
 function historicalAverageBenchmarks(name){
- const playerKey=normName(name), series=new Map();let bestGame=null;
+ const playerKey=normName(name), series=new Map();
  (persistent||[]).forEach((record,index)=>{
   if(record?.isBotGame||!Array.isArray(record?.names)||!Array.isArray(record?.stats))return;
   const playerIndex=record.names.findIndex(value=>normName(value)===playerKey);
   if(playerIndex<0)return;
   const st=record.stats[playerIndex],points=Number(st?.points)||0,darts=Number(st?.darts)||0;
   if(darts<=0)return;
-  const gameAvg=points/darts*3;
-  if(bestGame===null||gameAvg>bestGame)bestGame=gameAvg;
   const key=record.seriesId||`legacy-${index}`;
   if(!series.has(key))series.set(key,{points:0,darts:0});
   const total=series.get(key);total.points+=points;total.darts+=darts;
  });
  const averages=[...series.values()].filter(x=>x.darts>0).map(x=>x.points/x.darts*3);
- return {overall:averages.length?averages.reduce((a,b)=>a+b,0)/averages.length:null,bestGame};
+ return {
+  overall:averages.length?averages.reduce((a,b)=>a+b,0)/averages.length:null,
+  bestSeries:averages.length?Math.max(...averages):null
+ };
 }
 function gameAverageIndicator(name,currentAverage){
  const benchmark=historicalAverageBenchmarks(name),value=Number(currentAverage);
  let dot='';
  if(Number.isFinite(value)&&value>0){
-  if(benchmark.bestGame!==null&&value>benchmark.bestGame+0.0001)dot='<span class="game-avg-indicator green" title="Ületab sinu parima mängu keskmist" aria-label="Ületab parima mängu keskmist"></span>';
-  else if(benchmark.overall!==null&&value>benchmark.overall+0.0001)dot='<span class="game-avg-indicator blue" title="Ületab sinu üldist keskmist" aria-label="Ületab üldist keskmist"></span>';
+  if(benchmark.bestSeries!==null&&value>benchmark.bestSeries+0.0001)dot='<span class="game-avg-indicator green" title="Ületab sinu parima mänguseeria keskmist" aria-label="Ületab parima mänguseeria keskmist"></span>';
+  else if(benchmark.overall!==null&&value>benchmark.overall+0.0001)dot='<span class="game-avg-indicator blue" title="Ületab sinu koguajaloo üldist keskmist" aria-label="Ületab üldist keskmist"></span>';
  }
  return `<span class="game-avg-indicator-slot">${dot}</span>`;
 }
